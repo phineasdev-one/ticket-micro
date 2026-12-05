@@ -55,6 +55,12 @@
       "path": "./apps/events-service/tsconfig.app.json"
     },
     {
+      "path": "./apps/ticket-micro/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/tickets-service/tsconfig.app.json"
+    },
+    {
       "path": "./tsconfig.spec.json"
     }
   ]
