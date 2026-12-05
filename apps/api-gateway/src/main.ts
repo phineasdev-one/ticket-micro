@@ -2,9 +2,13 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { SERVICE_PORTS } from '@app/common';
 import { ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { createGatewayProxy } from './proxy/proxy.middleware.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Keep the request body stream intact for the transparent downstream proxy.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.use(createGatewayProxy(app.get(JwtService)));
 
   app.useGlobalPipes(
     new ValidationPipe({

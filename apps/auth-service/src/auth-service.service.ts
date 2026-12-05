@@ -43,6 +43,13 @@ export class AuthServiceService implements OnModuleInit {
       .values({ email, password: hashedPassword, name })
       .returning();
 
+    this.kafkaService.emit(KAFKA_TOPICS.USER_REGISTERED, {
+      email,
+      userId: user.id,
+      name: user.name,
+      timestamp: Date.now(),
+    });
+
     return { message: 'User registered successfully', userId: user.id };
   }
 

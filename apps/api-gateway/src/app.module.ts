@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AuthModule } from './auth/auth.module.js';
-import { EventsModule } from './events/events.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -17,8 +16,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'ticket-micro',
     }),
-    AuthModule,
-    EventsModule,
+    JwtModule.register({
+      secret: process.env.JWT_SECRET || 'secret',
+    }),
   ],
   controllers: [AppController],
   providers: [AppService],
