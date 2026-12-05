@@ -61,6 +61,12 @@
       "path": "./apps/tickets-service/tsconfig.app.json"
     },
     {
+      "path": "./apps/notificationss-service/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/notifications-service/tsconfig.app.json"
+    },
+    {
       "path": "./tsconfig.spec.json"
     }
   ]
