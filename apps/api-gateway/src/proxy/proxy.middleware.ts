@@ -40,6 +40,13 @@ export function getDownstreamServices(): DownstreamServiceConfig[] {
         `http://localhost:${SERVICE_PORTS.EVENTS_SERVICE}`,
       name: 'events-service',
     },
+    {
+      prefix: '/tickets',
+      target:
+        process.env.TICKETS_SERVICE_URL ??
+        `http://localhost:${SERVICE_PORTS.TICKETS_SERVICE}`,
+      name: 'tickets-service',
+    },
   ];
 }
 
@@ -120,17 +127,20 @@ export function createGatewayProxy(
     }
 
     const isEventsService = service.name === 'events-service';
-    if (isEventsService) {
+    const isTicketsService = service.name === 'tickets-service';
+    if (isEventsService || isTicketsService) {
       // These headers are an internal identity contract, never trust client values.
       delete request.headers['x-user-id'];
       delete request.headers['x-user-role'];
     }
 
-    const forward = () => proxy(request, response, next);
+    const forward = () => {
+      void proxy(request, response, next);
+    };
 
     if (
-      isEventsService &&
-      requiresEventAuthentication(request.method, path)
+      isTicketsService ||
+      (isEventsService && requiresEventAuthentication(request.method, path))
     ) {
       const authorization = request.headers.authorization;
       const bearerToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];

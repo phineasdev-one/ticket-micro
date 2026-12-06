@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local inspection and email containers | EventFlow architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+* {box-sizing:border-box} body {margin:0;padding:32px;background:#f5f5f5;color:#2d3142;font-family:'Geist', system-ui, sans-serif}
+.frame {width:100%;max-width:1280px;min-width:0;margin:auto}
+.eyebrow {font-family:'Geist Mono', ui-monospace, monospace;font-size:11px;letter-spacing:.16em;color:#4f5d75;text-transform:uppercase}
+h1 {font-family:'Instrument Serif', serif;font-weight:400;font-size:28px;margin:12px 0}
+.intro,.caption {line-height:1.7;font-size:14px;max-width:1040px}
+.diagram-container {width:100%;overflow-x:auto}
+svg {display:block;width:100%;min-width:1280px}
+.sources {border-top:1px solid #bfc0c0;padding-top:16px;font-size:12px;line-height:1.8}
+a {color:#2e5aa8} a:focus-visible {outline:2px solid #bf4520;outline-offset:4px}
+@media (max-width:600px) {body {padding:20px}}
+@media print {body {padding:0} .diagram-container {overflow-x:visible} svg {min-width:0}}
+</style>
+</head>
+<body><main class="frame">
+<p class="eyebrow">EventFlow · Deployment · current working tree</p>
+<h1>Local inspection and email containers</h1><p class="intro">Browser tools and the Notifications SMTP target sit alongside an isolated unused Redis container.</p>
+<div class="diagram-container">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="03-deployment-support-title 03-deployment-support-desc">
+<title id="03-deployment-support-title">Local inspection and email containers</title><desc id="03-deployment-support-desc">Browser tools and the Notifications SMTP target sit alongside an isolated unused Redis container.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+<marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+</defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<rect x="24" y="64" width="288" height="536" rx="8" fill="#ececec" fill-opacity="0.35" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<text x="40" y="88" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="start">LOCAL HOST</text><rect x="368" y="64" width="888" height="536" rx="8" fill="#ececec" fill-opacity="0.35" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+<text x="384" y="88" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="start">DOCKER COMPOSE / DEFAULT NETWORK</text>
+<path d="M 272,176 H 400" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M 160,240 V 296 Q 160,304 168,304 H 808 Q 816,304 816,296 V 240" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M 512,240 V 296 a 8,8 0 0,0 0,16 V 448" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 272,496 H 328 Q 336,496 336,488 V 360 Q 336,352 344,352 H 504 a 8,8 0 0,1 16,0 H 840 Q 848,352 848,344 V 240" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="304.0" y="156" width="64" height="12" rx="2" fill="#f5f5f5"/>
+<text x="336.0" y="165" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="middle">HTTP:8080</text>
+<rect x="648.0" y="284" width="64" height="12" rx="2" fill="#f5f5f5"/>
+<text x="680.0" y="293" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="middle">HTTP:8025</text>
+<rect x="520" y="378" width="72" height="12" rx="2" fill="#f5f5f5"/>
+<text x="556.0" y="387" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="middle">KAFKA:29092</text>
+<rect x="672.0" y="332" width="64" height="12" rx="2" fill="#f5f5f5"/>
+<text x="704.0" y="341" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="middle">SMTP:1025</text>
+<g data-node="Browser / operator">
+<rect x="48" y="128" width="224" height="112" rx="6" fill="#f5f5f5"/>
+<rect x="48" y="128" width="224" height="112" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<rect x="60" y="140" width="40" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="80.0" y="149" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">HOST</text>
+<text x="64" y="172" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">Browser / operator</text>
+<text x="64" y="192" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">React and tool links</text>
+</g>
+<rect x="64" y="200" width="192" height="24" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/>
+<text x="76" y="216" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">Frontend</text>
+<text x="244" y="216" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="end">React ^19</text>
+<g data-node="ticket-kafka-ui">
+<rect x="400" y="128" width="224" height="112" rx="6" fill="#f5f5f5"/>
+<rect x="400" y="128" width="224" height="112" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<rect x="412" y="140" width="64" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="444.0" y="149" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">CONTAINER</text>
+<text x="416" y="172" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">ticket-kafka-ui</text>
+<text x="416" y="192" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">8080 -&gt; 8080</text>
+</g>
+<rect x="416" y="200" width="192" height="24" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/>
+<text x="428" y="216" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">kafka-ui</text>
+<text x="596" y="216" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="end">latest</text>
+<g data-node="ticket-mailhog">
+<rect x="704" y="128" width="224" height="112" rx="6" fill="#f5f5f5"/>
+<rect x="704" y="128" width="224" height="112" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<rect x="716" y="140" width="64" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="748.0" y="149" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">CONTAINER</text>
+<text x="720" y="172" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">ticket-mailhog</text>
+<text x="720" y="192" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">1025 / 8025</text>
+</g>
+<rect x="720" y="200" width="192" height="24" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/>
+<text x="732" y="216" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">MailHog</text>
+<text x="900" y="216" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="end">latest</text>
+<g data-node="ticket-redis">
+<rect x="1008" y="128" width="224" height="112" rx="6" fill="#f5f5f5"/>
+<rect x="1008" y="128" width="224" height="112" rx="6" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+<rect x="1020" y="140" width="64" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="1052.0" y="149" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">CONTAINER</text>
+<text x="1024" y="172" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">ticket-redis</text>
+<text x="1024" y="192" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">6379 -&gt; 6379; unused</text>
+</g>
+<rect x="1024" y="200" width="192" height="24" rx="4" fill="#f5f5f5" stroke="#bfc0c0"/>
+<text x="1036" y="216" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">Redis</text>
+<text x="1204" y="216" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="end">7-alpine</text>
+<g data-node="Notifications">
+<rect x="48" y="448" width="224" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="48" y="448" width="224" height="96" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<rect x="60" y="460" width="40" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="80.0" y="469" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">HOST</text>
+<text x="64" y="492" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">Notifications</text>
+<text x="64" y="512" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">host :3006</text>
+<text x="64" y="528" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">reference to core view</text>
+</g>
+<g data-node="Kafka broker">
+<rect x="400" y="448" width="224" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="400" y="448" width="224" height="96" rx="6" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+<rect x="412" y="460" width="40" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="432.0" y="469" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="middle">CORE</text>
+<text x="416" y="492" fill="#2d3142" font-size="12" font-family="&#x27;Geist&#x27;, system-ui, sans-serif" font-weight="600" text-anchor="start">Kafka broker</text>
+<text x="416" y="512" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">kafka:29092</text>
+<text x="416" y="528" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">reference to core view</text>
+</g>
+<line x1="40" y1="660" x2="1240" y2="660" stroke="#bfc0c0" stroke-width="0.8"/>
+<text x="40" y="684" fill="#5a6580" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="500" text-anchor="start">LEGEND</text>
+<text x="136" y="684" fill="#2e5aa8" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">BLUE: HTTP / SMTP</text>
+<text x="416" y="684" fill="#4f5d75" font-size="9" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">GRAY: SQL / method / import</text>
+<text x="40" y="704" fill="#4f5d75" font-size="8" font-family="&#x27;Geist Mono&#x27;, ui-monospace, monospace" font-weight="400" text-anchor="start">Current source only. Omitted details and source evidence are listed below.</text>
+</svg></div>
+<p class="caption">Reference nodes are cross-view references, not extra instances. Images tagged latest are not reproducibly pinned. Kafka UI&#x27;s ZooKeeper endpoint is documented in Compose. Redis has a volume but no business integration. Live counts and external deployment environments are Unknown.</p>
+<p class="sources"><strong>Evidence:</strong> <a href="../05-deployment-architecture.md">Deployment inventory</a> · <a href="03-deployment-architecture.html">Core placement</a><br><a href="../README.md">Architecture documentation index</a> · Default editorial skin · doc-wide 1280×720 · static HTML/SVG</p>
+</main></body></html>

@@ -14,6 +14,7 @@
 - [8. Chạy hạ tầng bằng Docker Compose](#8-chạy-hạ-tầng-bằng-docker-compose)
 - [9. Đồng bộ schema database](#9-đồng-bộ-schema-database)
 - [10. Chạy các ứng dụng NestJS](#10-chạy-các-ứng-dụng-nestjs)
+  - [Frontend React để học Kafka](#frontend-react-để-học-kafka)
 - [11. API hiện có](#11-api-hiện-có)
 - [12. Kafka trong dự án](#12-kafka-trong-dự-án)
 - [13. Kiểm tra và test](#13-kiểm-tra-và-test)
@@ -22,19 +23,22 @@
 
 ## 1. Mục tiêu và trạng thái hiện tại
 
-Dự án hiện có ba ứng dụng NestJS:
+Dự án hiện có năm ứng dụng NestJS:
 
 | Ứng dụng | Port | Vai trò |
 |---|---:|---|
-| API Gateway | 3000 | Điểm HTTP đầu vào; chuyển tiếp yêu cầu tới Auth Service hoặc Events Service. |
+| API Gateway | 3000 | Điểm HTTP đầu vào; chuyển tiếp yêu cầu tới Auth, Events hoặc Ticket Service. |
 | Auth Service | 3001 | Đăng ký, đăng nhập, xác thực JWT và trả thông tin hồ sơ. |
 | Events Service | 3003 | Tạo, đọc, cập nhật, xuất bản và hủy sự kiện. Gửi một số event lên Kafka. |
+| Ticket Service | 3004 | Mua, xem, hủy và check-in vé; gọi qua Gateway tại `/tickets`. |
+| Notification Service | 3006 | Consumer Kafka gửi email đăng ký, mua và hủy vé qua MailHog. |
+| Frontend React | 5173 | Đăng ký, đăng nhập, tạo/xuất bản sự kiện, mua/hủy vé và giải thích luồng Kafka. |
 
-Cơ sở dữ liệu là PostgreSQL, dùng chung bởi Auth Service và Events Service. Kafka và các công cụ phụ trợ chạy bằng Docker Compose; các ứng dụng NestJS được chạy riêng trên máy host trong hướng dẫn này.
+Cơ sở dữ liệu là PostgreSQL, dùng chung bởi Auth, Events và Ticket Service. Kafka và các công cụ phụ trợ chạy bằng Docker Compose; các ứng dụng NestJS được chạy riêng trên máy host trong hướng dẫn này.
 
-**Đã có:** các HTTP endpoint của Gateway/Auth/Events; schema PostgreSQL cho `users`, `events`, `tickets`; Kafka client được cấu hình và Events Service phát một số event khi tạo, cập nhật hoặc hủy sự kiện.
+**Đã có:** các HTTP endpoint của Gateway/Auth/Events/Tickets; schema PostgreSQL cho `users`, `events`, `tickets`; producer phát event khi đăng ký, tạo/cập nhật/hủy sự kiện và mua/hủy/check-in vé. Notification Service có handler cho `user.registered`, `ticket.purchased`, `ticket.cancelled` để gửi email.
 
-**Chưa hoàn thiện:** Ticket Service và Notification Service chưa được cài đặt. Bảng `tickets` trong schema không có nghĩa là đã có API xử lý vé. Một số Kafka topic đã được khai báo nhưng consumer/handler xử lý các topic đó chưa được triển khai. Đăng ký người dùng hiện cũng chưa gọi luồng phát `USER_REGISTERED` trong endpoint đăng ký.
+**Giới hạn:** nhiều topic đã khai báo chưa có consumer, chưa có thanh toán thật, và thao tác ghi DB/phát Kafka chưa được bảo đảm atomic bằng transactional outbox. UI giải thích side effect dự kiến từ code, không phải dashboard xác nhận delivery Kafka.
 
 ## 2. Kiến trúc
 
@@ -43,8 +47,8 @@ Sơ đồ kiến trúc có thể mở và chỉnh sửa bằng draw.io: [docs/ar
 Luồng HTTP hiện tại:
 
 1. Client gọi API Gateway tại `http://localhost:3000`.
-2. Gateway chuyển tiếp yêu cầu xác thực tới Auth Service (`localhost:3001`) hoặc yêu cầu sự kiện tới Events Service (`localhost:3003`).
-3. Auth Service và Events Service dùng chung PostgreSQL qua thư viện `libs/database` và Drizzle ORM.
+2. Gateway chuyển tiếp yêu cầu xác thực tới Auth Service (`localhost:3001`), sự kiện tới Events Service (`localhost:3003`), hoặc vé tới Ticket Service (`localhost:3004`).
+3. Auth, Events và Ticket Service dùng chung PostgreSQL qua thư viện `libs/database` và Drizzle ORM.
 4. Events Service kết nối Kafka và phát các event như `event.created`, `event.updated`, `event.cancelled`.
 5. Kafka UI dùng để quan sát cluster tại `http://localhost:8080`.
 
@@ -71,7 +75,7 @@ Với một database, bạn vẫn thực hành được:
 - KafkaJS / NestJS Kafka transport, Kafka và ZooKeeper.
 - Docker Compose; Redis và MailHog được khai báo trong Compose để tiện thực hành sau này.
 
-Redis và MailHog hiện chỉ là hạ tầng có thể khởi động; code hiện tại chưa tích hợp chúng vào luồng ứng dụng.
+Redis hiện chưa tích hợp vào luồng ứng dụng. MailHog nhận email từ Notification Service.
 
 ## 5. Yêu cầu trước khi chạy
 
@@ -149,7 +153,7 @@ Các địa chỉ local:
 | Kafka UI | `http://localhost:8080` | Xem cluster, topic và consumer group. |
 | ZooKeeper | `localhost:2181` | Kafka Compose hiện tại dùng ZooKeeper. |
 | Redis | `localhost:6379` | Hạ tầng phụ trợ; app chưa dùng. |
-| MailHog SMTP | `localhost:1025` | Hạ tầng email thử nghiệm; app chưa gửi mail. |
+| MailHog SMTP | `localhost:1025` | Notification Service gửi email thử nghiệm. |
 | MailHog UI | `http://localhost:8025` | Giao diện xem email thử nghiệm. |
 
 Compose **không khởi động** API Gateway/Auth/Events. Hãy giữ Docker Compose chạy, sau đó mở terminal riêng cho từng NestJS app. Khi muốn dừng hạ tầng:
@@ -174,27 +178,17 @@ Drizzle Kit đọc cấu hình tại `drizzle.config.ts`, lấy schema từ `lib
 
 ## 10. Chạy các ứng dụng NestJS
 
-Mở **ba terminal riêng**, đều ở thư mục gốc dự án. Trước khi chạy app, hãy chắc chắn Compose đang hoạt động và database đã được đồng bộ schema. Nếu CLI hỏi có nạp `.env`, chọn Yes.
-
-Terminal 1 — API Gateway:
+Trước khi chạy ứng dụng, khởi động hạ tầng bằng Docker Compose, đồng bộ schema database bằng `npx drizzle-kit push` nếu đây là lần chạy đầu, và xác nhận `.env` đã được cấu hình. Sau đó, chạy **một lệnh** từ thư mục gốc để mở tất cả NestJS app ở chế độ watch:
 
 ```bash
-pnpm exec nest start api-gateway --watch
+pnpm start:dev
 ```
 
-Terminal 2 — Auth Service:
+Lệnh này chạy API Gateway, Auth Service, Events Service, Ticket Service và Notification Service cùng lúc. Log của từng app có nhãn riêng. Nhấn `Ctrl+C` để dừng tất cả; nếu một app thoát, các app còn lại cũng sẽ được dừng để tránh trạng thái chạy thiếu service.
 
-```bash
-pnpm exec nest start auth-service --watch
-```
+Các cổng hiện tại: Gateway `3000`, Auth `3001`, Events `3003`, Tickets `3004`, Notifications `3006`. Client gọi Gateway tại `http://localhost:3000`. Cần có PostgreSQL và Kafka hoạt động trước khi khởi chạy vì một số app kết nối tới chúng trong quá trình bootstrap. Không chạy thêm bản sao Auth/Events/Tickets song song; chúng có thể tham gia cùng consumer group Kafka và gây rebalance.
 
-Terminal 3 — Events Service:
-
-```bash
-pnpm exec nest start events-service --watch
-```
-
-Khi khởi động thành công, các cổng lần lượt là `3000`, `3001`, `3003`. Client chỉ cần gọi Gateway ở `http://localhost:3000`; Gateway tự chuyển tiếp request nội bộ tới các service. Không chạy nhiều bản sao Auth Service cùng lúc trong lúc mới học Kafka, vì cùng consumer group có thể gây rebalance và làm log khó theo dõi.
+Để chạy riêng một app trong lúc phát triển, vẫn có thể dùng `pnpm exec nest start <tên-project> --watch`, ví dụ `pnpm exec nest start api-gateway --watch`.
 
 Build các ứng dụng:
 
@@ -202,7 +196,54 @@ Build các ứng dụng:
 pnpm build
 ```
 
-> Lưu ý: script `start:dev` chung trong `package.json` không chọn project cụ thể. Dùng các lệnh `nest start <tên-project> --watch` ở trên để chắc chắn khởi chạy đúng app.
+### Frontend React để học Kafka
+
+Sau `pnpm install`, chạy backend như trên, rồi mở **terminal thứ hai**:
+
+```bash
+nvm use
+pnpm start:ui
+```
+
+Mở **http://127.0.0.1:5173**. Frontend dùng React + TypeScript + CSS, không có tài khoản giả hoặc dữ liệu mock:
+
+1. Chọn **Create account** rồi đăng ký. Xem request HTTP trong panel bên phải; mở Kafka UI để tìm `user.registered`, sau đó mở MailHog để xem email chào mừng.
+2. **Sign in** bằng tài khoản vừa tạo. Login trả JWT nhưng **không** phát `user.login`. JWT chỉ giữ trong memory; refresh trang hoặc sign out sẽ cần đăng nhập lại.
+3. Chọn **Create an event**, nhập ngày/địa điểm/số chỗ/giá rồi **Create draft**. Thao tác này phát `event.created`; hiện không có notification handler cho topic này.
+4. Nhấn **Publish event** trong danh sách draft. Publish không phát Kafka event; sự kiện sẽ xuất hiện trong **Discover events**.
+5. Chọn số lượng (1–10) rồi **Get tickets**. Vé được lưu `CONFIRMED`; service phát `ticket.purchased`, Notification Service gửi email xác nhận.
+6. Trong **My tickets**, chọn **Cancel ticket** và xác nhận. Theo dõi `ticket.cancelled` và email hủy.
+
+Panel **HTTP activity** giữ 8 request gần nhất và cho xem response thực tế; không lưu password/header Authorization/token login. Panel ưu tiên request thao tác thay vì các GET refresh tự động. **Expected Kafka side effect** chỉ là giải thích code: HTTP thành công không chứng minh broker đã nhận message hoặc consumer đã gửi email. Kiểm tra Kafka UI tại http://localhost:8080 (topic messages và group `notifications-consumer-group-server`; Nest thêm suffix `-server`), rồi MailHog tại http://localhost:8025.
+
+Giá trên UI là USD; API lưu số nguyên theo **cent** (ví dụ `$2.50` là `250`). Không thu tiền thật. Capacity trên thẻ sự kiện là tổng số chỗ, không phải số vé còn lại; backend kiểm tra lúc mua và UI hiển thị lỗi nếu hết chỗ.
+
+Để học consumer lag: chạy từng Nest app trong terminal riêng, dừng **chỉ Notification Service**, mua vé, kiểm tra message trong Kafka UI rồi khởi động lại Notification Service để nó xử lý tiếp. Không dùng `pnpm start:dev` cho bài tập dừng một service vì script đó dừng tất cả khi một app thoát.
+
+Source chính:
+
+- [`frontend/src/App.tsx`](frontend/src/App.tsx): form, state và luồng thao tác.
+- [`frontend/src/api.ts`](frontend/src/api.ts): HTTP client và xử lý lỗi.
+- [`frontend/src/LearningPanel.tsx`](frontend/src/LearningPanel.tsx): giải thích producer/topic/consumer.
+- [`frontend/src/styles.css`](frontend/src/styles.css): responsive layout.
+
+Vite proxy `/api/*` tới Gateway `http://localhost:3000`, bỏ prefix `/api`; browser không gọi trực tiếp service hoặc Kafka, không cần bật CORS cho development. Có thể đổi đích bằng `API_GATEWAY_URL=http://localhost:3000 pnpm start:ui`. Gateway hỗ trợ `AUTH_SERVICE_URL`, `EVENTS_SERVICE_URL`, `TICKETS_SERVICE_URL` nếu cần đổi địa chỉ downstream.
+
+Build backend **trước** frontend vì Nest có thể dọn thư mục `dist`:
+
+```bash
+pnpm build
+pnpm build:ui
+pnpm preview:ui
+```
+
+Frontend được build vào `dist/frontend`. Preview dùng để kiểm tra local và vẫn cần backend; khi deploy thật, static server phải route `/api/*` tới Gateway (bỏ `/api`). Nest không tự serve frontend.
+
+Test tập trung:
+
+```bash
+pnpm exec vitest run frontend/src/api.spec.ts frontend/src/LearningPanel.spec.ts apps/api-gateway/src/proxy/proxy.middleware.spec.ts
+```
 
 ## 11. API hiện có
 
@@ -228,7 +269,20 @@ Các route bên dưới được gọi qua Gateway tại `http://localhost:3000`
 | `POST` | `/events/:id/publish` | Xuất bản; cần JWT và quyền phù hợp. |
 | `POST` | `/events/:id/cancel` | Hủy; cần JWT và quyền phù hợp. |
 
-Các request tạo/cập nhật cần body theo DTO trong `libs/common/src/dto`. Với các route được bảo vệ, gửi header `Authorization: Bearer <JWT>`. Gateway chuyển thông tin định danh người dùng sang Events Service qua các header nội bộ `x-user-id` và `x-user-role`.
+### Tickets
+
+Tất cả route `/tickets` cần `Authorization: Bearer <JWT>`.
+
+| Method | Đường dẫn | Mô tả |
+|---|---|---|
+| `POST` | `/tickets/purchase` | Body `{ "eventId": "<UUID>", "quantity": 1 }`; trả `{ message, ticket }`. |
+| `GET` | `/tickets/my-tickets` | Trả mảng vé của người dùng. |
+| `GET` | `/tickets/:id` | Chi tiết vé của người dùng. |
+| `POST` | `/tickets/:id/cancel` | Hủy vé; trả `{ message }`. |
+| `POST` | `/tickets/check-in` | Body `{ "ticketCode": "<code>" }`; chỉ người tổ chức sự kiện. |
+| `GET` | `/tickets/event/:eventId` | Vé của sự kiện; chỉ người tổ chức sự kiện. |
+
+Các request tạo/cập nhật cần body theo DTO trong `libs/common/src/dto`. Với các route được bảo vệ, gửi header `Authorization: Bearer <JWT>`. Gateway xác thực JWT và chuyển thông tin định danh sang Events/Ticket Service qua các header nội bộ `x-user-id` và `x-user-role`, không tin header định danh do client gửi.
 
 Ví dụ đăng ký (thay email/password bằng giá trị thử nghiệm của bạn):
 
@@ -249,7 +303,7 @@ Kafka broker trong Compose có hai địa chỉ advertised:
 
 Không đổi lẫn hai địa chỉ này: Kafka trả địa chỉ broker advertised cho client, nên dùng sai listener có thể khiến kết nối ban đầu thành công nhưng các lần kết nối tiếp theo thất bại.
 
-Events Service đang phát các topic `event.created`, `event.updated` và `event.cancelled`. Danh sách topic cho user/ticket/payment/notification cũng được khai báo trong thư viện Kafka, nhưng việc khai báo tên topic **không có nghĩa** đã tồn tại service tiêu thụ topic. Hiện chưa có `@EventPattern`/Kafka message handler trong các app; consumer và các workflow notification/ticket là phần học tiếp theo.
+Events Service phát `event.created`, `event.updated`, `event.cancelled`; Auth phát `user.registered`; Ticket Service phát `ticket.purchased`, `ticket.cancelled`, `ticket.checked-in`. Notification Service dùng `@EventPattern` để tiêu thụ `user.registered`, `ticket.purchased`, `ticket.cancelled` và gửi email. Các topic còn lại (như payment) chỉ được khai báo; tên topic **không có nghĩa** đã tồn tại producer hoặc consumer. Login và publish sự kiện không phát Kafka event.
 
 Mở Kafka UI tại `http://localhost:8080` để quan sát cluster. Topic có thể chỉ xuất hiện sau khi broker nhận message đầu tiên, tùy cấu hình Kafka/UI.
 
@@ -296,9 +350,9 @@ Chạy `nvm use` tại thư mục dự án để chuyển về Node version tron
 
 Các phần dự định để học tiếp, chưa được xem là chức năng hiện có:
 
-1. Xây dựng Ticket Service sử dụng bảng `tickets`.
-2. Dùng Kafka consumer để xử lý quy trình mua vé và các event liên quan.
-3. Xây dựng Notification Service nhận event và gửi email qua MailHog ở local.
+1. Bảo đảm ghi DB và phát event tin cậy bằng transactional outbox.
+2. Thực hành retry, idempotency và xử lý lỗi consumer.
+3. Bổ sung luồng thanh toán và xử lý tình huống nhiều người mua cùng lúc.
 4. Bổ sung kiểm thử tích hợp end-to-end giữa Gateway, service, PostgreSQL và Kafka.
 5. Khi đã hiểu các luồng trên, cân nhắc tách ranh giới database của từng service và chuyển cấu hình sang môi trường triển khai phù hợp.
 

@@ -64,6 +64,7 @@ describe('createGatewayProxy', () => {
     const services: DownstreamServiceConfig[] = [
       { prefix: '/auth', target: upstreamTarget, name: 'auth-service' },
       { prefix: '/events', target: upstreamTarget, name: 'events-service' },
+      { prefix: '/tickets', target: upstreamTarget, name: 'tickets-service' },
     ];
     expressApp.use(createGatewayProxy(jwtService, services));
     expressApp.use((_request: Request, response: Response) =>
@@ -169,6 +170,51 @@ describe('createGatewayProxy', () => {
     expect(capturedRequests[0].url).toBe('/?status=published');
     expect(capturedRequests[0].headers['x-user-id']).toBeUndefined();
     expect(capturedRequests[0].headers['x-user-role']).toBeUndefined();
+  });
+
+  it.each([
+    ['GET', '/tickets/my-tickets'],
+    ['POST', '/tickets/purchase'],
+    ['POST', '/tickets/ticket-id/cancel'],
+    ['POST', '/tickets/check-in'],
+    ['GET', '/tickets/event/event-id'],
+  ])('requires a valid token for %s %s', async (method, path) => {
+    for (const authorization of [undefined, 'Bearer invalid-token']) {
+      const response = await fetch(gatewayUrl(path), {
+        method,
+        headers: {
+          ...(authorization ? { Authorization: authorization } : {}),
+          'x-user-id': 'attacker',
+          'x-user-role': 'ADMIN',
+        },
+      });
+      expect(response.status).toBe(401);
+    }
+    expect(capturedRequests).toHaveLength(0);
+  });
+
+  it('forwards ticket purchases with verified identity and intact body', async () => {
+    const token = await jwtService.signAsync({ sub: 'ticket-buyer' });
+    const body = JSON.stringify({ eventId: 'event-id', quantity: 2 });
+    const response = await fetch(gatewayUrl('/tickets/purchase'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'x-user-id': 'attacker',
+        'x-user-role': 'ADMIN',
+      },
+      body,
+    });
+
+    expect(response.status).toBe(201);
+    expect(capturedRequests[0]).toMatchObject({
+      method: 'POST',
+      url: '/purchase',
+      body,
+    });
+    expect(capturedRequests[0].headers['x-user-id']).toBe('ticket-buyer');
+    expect(capturedRequests[0].headers['x-user-role']).toBe('USER');
   });
 
   it('returns a JSON 502 when a downstream service is unavailable', async () => {
