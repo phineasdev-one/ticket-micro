@@ -6,6 +6,7 @@
 
 - [1. Mục tiêu và trạng thái hiện tại](#1-mục-tiêu-và-trạng-thái-hiện-tại)
 - [2. Kiến trúc](#2-kiến-trúc)
+  - [Tài liệu và sơ đồ](#tài-liệu-và-sơ-đồ)
 - [3. Vì sao hiện tại chỉ dùng một database?](#3-vì-sao-hiện-tại-chỉ-dùng-một-database)
 - [4. Công nghệ](#4-công-nghệ)
 - [5. Yêu cầu trước khi chạy](#5-yêu-cầu-trước-khi-chạy)
@@ -42,21 +43,42 @@ Cơ sở dữ liệu là PostgreSQL, dùng chung bởi Auth, Events và Ticket S
 
 ## 2. Kiến trúc
 
-Sơ đồ kiến trúc có thể mở và chỉnh sửa bằng draw.io: [docs/architecture.drawio](docs/architecture.drawio). Sơ đồ phân biệt các thành phần đang chạy với các service dự kiến trong tương lai.
+Tài liệu kiến trúc hiện tại được đối chiếu với source trong [docs/architecture/README.md](docs/architecture/README.md), gồm bản kiểm kê toàn bộ project, 8 tài liệu phân tích và 16 sơ đồ HTML/SVG. Đây là mô tả implementation hiện có, không phải kiến trúc production đã được triển khai.
+
+![Sơ đồ kiến trúc hệ thống: React qua Gateway tới Auth, Events, Tickets; PostgreSQL dùng chung và Kafka gửi side effect tới Notifications/MailHog](docs/architecture/diagrams/01-system-architecture.svg)
+
+[Mở bản HTML chi tiết](docs/architecture/diagrams/01-system-architecture.html).
 
 Luồng HTTP hiện tại:
 
-1. Client gọi API Gateway tại `http://localhost:3000`.
+1. Frontend React gọi `/api/*`; Vite bỏ `/api` rồi chuyển tới API Gateway tại `http://localhost:3000`. API client như curl/Postman có thể gọi Gateway trực tiếp.
 2. Gateway chuyển tiếp yêu cầu xác thực tới Auth Service (`localhost:3001`), sự kiện tới Events Service (`localhost:3003`), hoặc vé tới Ticket Service (`localhost:3004`).
-3. Auth, Events và Ticket Service dùng chung PostgreSQL qua thư viện `libs/database` và Drizzle ORM.
-4. Events Service kết nối Kafka và phát các event như `event.created`, `event.updated`, `event.cancelled`.
-5. Kafka UI dùng để quan sát cluster tại `http://localhost:8080`.
+3. Auth, Events và Ticket Service dùng chung PostgreSQL qua thư viện `libs/database` và Drizzle ORM. Ticket Service đọc dữ liệu user/event trực tiếp từ database, không gọi HTTP sang Auth/Events.
 
-Các URL giữa Gateway và service đang được ghi trực tiếp là `localhost`; đây là cấu hình chạy local, chưa phải cấu hình triển khai các container ứng dụng lên mạng Docker.
+Luồng bất đồng bộ: sau thao tác ghi DB, Auth/Events/Tickets phát tổng cộng 7 topic Kafka. Notification Service chỉ xử lý `user.registered`, `ticket.purchased`, `ticket.cancelled` để gửi email qua SMTP/MailHog. Login và publish sự kiện không phát event. HTTP thành công không bảo đảm Kafka delivery hoặc email đã gửi thành công.
+
+Các URL downstream mặc định là `localhost`, nhưng có thể đổi bằng `AUTH_SERVICE_URL`, `EVENTS_SERVICE_URL`, `TICKETS_SERVICE_URL`; Vite dùng `API_GATEWAY_URL`. Hướng dẫn hiện tại chạy Nest/Vite trên host và hạ tầng trong Compose, chưa có cấu hình container hóa ứng dụng hoặc triển khai production.
+
+### Tài liệu và sơ đồ
+
+| Muốn tìm hiểu | Tài liệu |
+|---|---|
+| Toàn bộ kiến trúc và danh mục sơ đồ | [Architecture guide](docs/architecture/README.md) |
+| Tổng quan HTTP, database, Kafka và email | [System architecture](docs/architecture/diagrams/01-system-architecture.html) |
+| API và trách nhiệm của từng service | [Microservices catalog](docs/architecture/02-microservices-catalog.md) |
+| Producer, topic, payload và consumer thực tế | [Communication matrix](docs/architecture/03-service-communication.md), [integration diagram](docs/architecture/diagrams/04-service-integration.html) |
+| Một lần mua vé và email xảy ra như thế nào | [Purchase sequence](docs/architecture/diagrams/06-business-workflows/04-ticket-purchase.html), [notification sequence](docs/architecture/diagrams/06-business-workflows/07-notification-delivery.html) |
+| Database dùng chung và quan hệ dữ liệu | [Data architecture](docs/architecture/04-data-architecture.md), [database diagram](docs/architecture/diagrams/05-database-architecture.html) |
+| Host, container, port và cấu hình local | [Deployment architecture](docs/architecture/05-deployment-architecture.md) |
+| Giới hạn và các vấn đề đã phát hiện | [Architecture findings](docs/architecture/07-architecture-findings.md) |
+
+Mở các file HTML bằng trình duyệt hoặc integrated browser của VS Code; không cần chạy backend. Các sơ đồ có link tới tài liệu giải thích và source liên quan. Để học Kafka, nên đọc **purchase sequence** rồi **notification sequence** để phân biệt phản hồi HTTP với side effect bất đồng bộ.
+
+[Sơ đồ draw.io cũ](docs/architecture.drawio) vẫn có thể mở để tham khảo/chỉnh sửa, nhưng chưa phản ánh implementation hiện tại: Tickets/Notifications còn được ghi là tương lai và MailHog là chưa dùng. Không dùng sơ đồ này làm nguồn xác nhận kiến trúc hiện có.
 
 ## 3. Vì sao hiện tại chỉ dùng một database?
 
-Đây là lựa chọn có chủ đích để **giảm số lượng khái niệm cần học cùng lúc**. Mục tiêu trước mắt là thực hành Kafka: producer phát message, topic, consumer group, consumer xử lý bất đồng bộ và cách các service phối hợp. Nếu cùng lúc tạo một PostgreSQL riêng cho từng service, người học còn phải cấu hình nhiều database, nhiều connection string, migration riêng, khởi tạo và sao lưu từng DB, cũng như xử lý các khác biệt khi chạy local/Docker.
+Đây là lựa chọn có chủ đích để **giảm số lượng khái niệm cần học cùng lúc**. Mục tiêu trước mắt là thực hành Kafka: producer phát message, topic, consumer group, consumer xử lý bất đồng bộ và cách các service phối hợp. Nếu cùng lúc tạo một PostgreSQL riêng cho từng service, phải cấu hình nhiều database, nhiều connection string, migration riêng, khởi tạo và sao lưu từng DB, cũng như xử lý các khác biệt khi chạy local/Docker.
 
 Với một database, bạn vẫn thực hành được:
 
@@ -174,6 +196,8 @@ npx drizzle-kit push
 
 Drizzle Kit đọc cấu hình tại `drizzle.config.ts`, lấy schema từ `libs/database/src/schema` và đồng bộ trực tiếp cấu trúc database dev. Schema hiện định nghĩa các bảng `users`, `events`, `tickets` cùng enum và quan hệ liên quan.
 
+**Lưu ý từ kiểm tra kiến trúc:** các schema đang spread hàm `timestamps` thay vì gọi `timestamps()`, nên không được giả định các cột audit chung `createdAt/updatedAt` đã được khai báo. Database hiện có có thể khác source; xem [data architecture](docs/architecture/04-data-architecture.md) trước khi xác nhận thay đổi schema. `push` không sửa lỗi khai báo trong source.
+
 `push` tiện cho học tập và phát triển local, nhưng không đồng nghĩa với quy trình migration versioned phù hợp production. Đọc kỹ thay đổi Drizzle Kit đề xuất trước khi xác nhận; không chạy trên database có dữ liệu quan trọng nếu chưa có backup và chưa hiểu tác động. Nếu lệnh báo thiếu `DATABASE_URL`, kiểm tra `.env`, thư mục hiện tại và giá trị kết nối PostgreSQL.
 
 ## 10. Chạy các ứng dụng NestJS
@@ -190,11 +214,13 @@ Các cổng hiện tại: Gateway `3000`, Auth `3001`, Events `3003`, Tickets `3
 
 Để chạy riêng một app trong lúc phát triển, vẫn có thể dùng `pnpm exec nest start <tên-project> --watch`, ví dụ `pnpm exec nest start api-gateway --watch`.
 
-Build các ứng dụng:
+Build project mặc định là **API Gateway**, không phải toàn bộ service:
 
 ```bash
 pnpm build
 ```
+
+Muốn build một service khác, dùng `pnpm exec nest build <tên-project>`, ví dụ `pnpm exec nest build tickets-service`.
 
 ### Frontend React để học Kafka
 
@@ -284,6 +310,8 @@ Tất cả route `/tickets` cần `Authorization: Bearer <JWT>`.
 
 Các request tạo/cập nhật cần body theo DTO trong `libs/common/src/dto`. Với các route được bảo vệ, gửi header `Authorization: Bearer <JWT>`. Gateway xác thực JWT và chuyển thông tin định danh sang Events/Ticket Service qua các header nội bộ `x-user-id` và `x-user-role`, không tin header định danh do client gửi.
 
+Gateway hiện luôn chuyển role `USER`; JWT login chỉ chứa `sub/email`, không có role claim. Events/Tickets tin các header nội bộ và chưa tự xác thực JWT khi bị gọi trực tiếp. Đây là giới hạn của implementation local, không phải ranh giới bảo mật production; xem [authentication diagram](docs/architecture/diagrams/07-authentication-flow.html) và [findings](docs/architecture/07-architecture-findings.md).
+
 Ví dụ đăng ký (thay email/password bằng giá trị thử nghiệm của bạn):
 
 ```bash
@@ -292,7 +320,7 @@ curl -X POST http://localhost:3000/auth/register \
   -d '{"email":"learner@example.com","password":"your-test-password","name":"Learner"}'
 ```
 
-Response của một số endpoint có thể chưa khớp hoàn toàn với interface dùng ở Gateway; nếu client của bạn gặp khác biệt, hãy kiểm tra response thực tế của Auth Service và kiểu trong `libs/common`.
+Login trả `{ access_token, users: { id, email, name, role } }`; đăng ký trả `{ message, userId }` và không tự đăng nhập. Các interface/forwarding class cũ trong Gateway có thể khác hợp đồng này, nhưng `TicketsModule` cũ không được import vào AppModule đang chạy. Xem [API catalog](docs/architecture/02-microservices-catalog.md) và response thực tế, không lấy scaffold cũ làm hợp đồng API.
 
 ## 12. Kafka trong dự án
 
@@ -304,6 +332,8 @@ Kafka broker trong Compose có hai địa chỉ advertised:
 Không đổi lẫn hai địa chỉ này: Kafka trả địa chỉ broker advertised cho client, nên dùng sai listener có thể khiến kết nối ban đầu thành công nhưng các lần kết nối tiếp theo thất bại.
 
 Events Service phát `event.created`, `event.updated`, `event.cancelled`; Auth phát `user.registered`; Ticket Service phát `ticket.purchased`, `ticket.cancelled`, `ticket.checked-in`. Notification Service dùng `@EventPattern` để tiêu thụ `user.registered`, `ticket.purchased`, `ticket.cancelled` và gửi email. Các topic còn lại (như payment) chỉ được khai báo; tên topic **không có nghĩa** đã tồn tại producer hoặc consumer. Login và publish sự kiện không phát Kafka event.
+
+Các topic `event.*` và `ticket.checked-in` đã có producer nhưng chưa có consumer trong source. Hủy sự kiện không tự hủy vé hoặc gửi email cho người mua. EmailService log lỗi SMTP rồi không rethrow, nên consumer handler kết thúc không đồng nghĩa email đã được gửi; chưa có retry/DLQ/deduplication được cấu hình trong ứng dụng. [Communication matrix](docs/architecture/03-service-communication.md) liệt kê payload và subscriber của từng topic.
 
 Mở Kafka UI tại `http://localhost:8080` để quan sát cluster. Topic có thể chỉ xuất hiện sau khi broker nhận message đầu tiên, tùy cấu hình Kafka/UI.
 

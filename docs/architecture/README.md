@@ -78,4 +78,4 @@ The historical draw.io diagram and stale scaffold tests are not authoritative ar
 - Existing tracked changes and application/frontend source contents were preserved against the recorded baseline. No existing project/configuration file, database data, or business logic was changed for this task.
 - This documentation-only task did not run schema pushes, application builds, live business traffic, or production tests. No commit or push was performed.
 
-HTML/SVG works offline with fallback fonts. The approved Google Fonts stylesheet supplies Instrument Serif, Geist, and Geist Mono when online; those families loaded during browser validation. PNG/PDF exports are not included.
+HTML/SVG works offline with fallback fonts. The approved Google Fonts stylesheet supplies Instrument Serif, Geist, and Geist Mono when online; those families loaded during browser validation. A [network-free system SVG](diagrams/01-system-architecture.svg) is exported for the project README and uses fallback fonts in image contexts. PNG/PDF exports are not included.
