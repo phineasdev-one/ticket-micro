@@ -12,6 +12,8 @@ This is a source-derived guide to the complete working-tree implementation, incl
 
 For learning Kafka, begin with the [system diagram](diagrams/01-system-architecture.html), then compare [purchase](diagrams/06-business-workflows/04-ticket-purchase.html) with [notification delivery](diagrams/06-business-workflows/07-notification-delivery.html): **the HTTP response and downstream email are separate outcomes**.
 
+For a beginner-friendly Vietnamese explanation, open [Kafka là tủ sổ, không phải máy xoá thư](diagrams/09-kafka-learning.html): one large-type conceptual diagram plus visible explanations of offsets, retention, ordering, retry, duplicate email, swallowed errors, heartbeat, and limits. Its P0/offset examples are illustrative, not live telemetry; Kafka-internal roles are not additional application services.
+
 ## Documentation
 
 | Document | What it explains |

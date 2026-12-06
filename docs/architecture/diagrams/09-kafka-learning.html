@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kafka là tủ sổ, không phải máy xoá thư</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --paper: #f5f5f5;
+      --ink: #2d3142;
+      --muted: #4f5d75;
+      --accent: #bf4520;
+      --sans: 'Geist', system-ui, sans-serif;
+      --serif: 'Instrument Serif', 'Noto Serif', serif;
+      --mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { margin: 0; padding: 36px 24px; background: var(--paper); color: var(--ink); font: 16px/1.8 var(--sans); }
+    main { width: 100%; max-width: 1328px; min-width: 0; margin: auto; }
+    h1 { font: 400 40px/1.15 var(--serif); margin: 12px 0 20px; }
+    h2 { font-size: 22px; line-height: 1.4; margin: 0 0 12px; }
+    h3 { font-size: 17px; margin: 20px 0 8px; }
+    p { margin: 0 0 16px; }
+    a { color: #2e5aa8; text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+    code, pre { font-family: var(--mono); }
+    code { font-size: 0.9em; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; padding: 16px; border: 1px solid #bfc0c0; background: var(--paper); border-radius: 4px; }
+    .eyebrow { font: 500 11px/1.5 var(--mono); letter-spacing: 0.12em; color: var(--muted); }
+    .intro { max-width: 900px; }
+    .boundary { border-left: 3px solid var(--accent); padding: 12px 18px; background: rgba(191,69,32,0.08); }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 24px 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 1280px; font-family: var(--sans); }
+    .name { font-family: var(--sans); font-size: 16px; font-weight: 600; fill: #2d3142; }
+    .body-label { font-family: var(--sans); font-size: 16px; fill: #4f5d75; }
+    .tech { font-family: var(--mono); font-size: 12px; fill: #4f5d75; }
+    .tag { font-family: var(--mono); font-size: 8px; letter-spacing: 0.08em; fill: #4f5d75; }
+    .arrow-label { font-family: var(--mono); font-size: 12px; text-anchor: middle; fill: #4f5d75; }
+    figcaption { color: var(--muted); padding: 12px 0; }
+    figure { margin: 0; }
+    .reading { max-width: 960px; margin: 32px 0; }
+    .notes { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+    article { min-width: 0; padding: 24px; background: white; border: 1px solid rgba(45,49,66,0.12); border-radius: 6px; scroll-margin-top: 20px; }
+    article p:last-child { margin-bottom: 0; }
+    .wide { grid-column: 1 / -1; }
+    .answer { font-weight: 600; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 12px 8px; border-bottom: 1px solid rgba(45,49,66,0.12); text-align: left; vertical-align: top; }
+    th { font-weight: 600; }
+    ul, ol { padding-left: 24px; }
+    li { margin-bottom: 8px; }
+    footer { margin-top: 32px; border-top: 1px solid rgba(45,49,66,0.12); padding-top: 20px; color: var(--muted); }
+    @media (max-width: 760px) {
+      body { padding: 24px 16px; }
+      h1 { font-size: 32px; }
+      .notes { grid-template-columns: 1fr; }
+      article { padding: 20px; }
+      table { font-size: 14px; }
+    }
+    @media print {
+      body { padding: 0; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+      .notes { display: block; }
+      article { margin-bottom: 16px; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <p class="eyebrow">EVENTFLOW · ARCHITECTURE · SLIDE-16X9 · 1280×720 · STATIC</p>
+    <h1>Kafka là tủ sổ, không phải máy xoá thư</h1>
+    <p>Hãy tưởng tượng hệ thống bán vé là một hội chợ. Quầy bán vé ghi những việc đã xảy ra vào một tủ sổ chung. Nhân viên gửi email đọc sổ và làm việc sau đó. Bạn không cần nhớ hết thuật ngữ trước khi xem hình.</p>
+    <p class="boundary"><strong>Một sơ đồ, ba thứ phải phân biệt:</strong> thông báo trong Kafka, dấu trang của đội đọc, và email bên ngoài Kafka. Số offset/P0 trong hình là ví dụ học tập, không phải số liệu broker thật.</p>
+  </header>
+  <nav aria-label="Các phần giải thích">
+    <a href="#picture">Sơ đồ</a><a href="#words">Từ điển nhỏ</a><a href="#offset">Đọc và dấu trang</a>
+    <a href="#ordering">Thứ tự</a><a href="#retry">Retry</a><a href="#errors">Lỗi và email trùng</a>
+    <a href="#liveness">Còn sống?</a><a href="#limits">Giới hạn</a><a href="#practice">Bấm thử</a>
+  </nav>
+  <figure id="picture">
+    <div class="diagram-container" tabindex="0" role="region" aria-label="Sơ đồ Kafka; màn hình nhỏ có thể cuộn ngang trong khung này">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="09-kafka-learning-title 09-kafka-learning-desc">
+        <title id="09-kafka-learning-title">Kafka là tủ sổ, không phải máy xoá thư</title>
+        <desc id="09-kafka-learning-desc">Luồng mua vé qua HTTP, ghi PostgreSQL, phát thông báo vào Kafka, consumer đọc để gửi email, commit dấu trang và gửi heartbeat tới coordinator.</desc>
+        <defs>
+          <marker id="09-kafka-learning-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="09-kafka-learning-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="09-kafka-learning-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+          <marker id="09-kafka-learning-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="#4f5d75" stroke-width="1"/></marker>
+        </defs>
+        <rect width="1280" height="720" fill="#f5f5f5"/>
+
+        <g data-edge="http">
+          <line x1="240" y1="200" x2="320" y2="200" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#09-kafka-learning-arrow-link)"/>
+          <rect x="252" y="172" width="56" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="280" y="187" class="arrow-label" style="fill:#2e5aa8">HTTP</text>
+        </g>
+        <g data-edge="emit">
+          <line x1="520" y1="200" x2="600" y2="200" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#09-kafka-learning-arrow-open)"/>
+          <rect x="532" y="172" width="56" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="560" y="187" class="arrow-label">EMIT</text>
+        </g>
+        <g data-edge="record">
+          <line x1="840" y1="200" x2="960" y2="200" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#09-kafka-learning-arrow-open)"/>
+          <rect x="868" y="172" width="64" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="900" y="187" class="arrow-label">RECORD</text>
+        </g>
+        <g data-edge="sql">
+          <line x1="420" y1="320" x2="420" y2="440" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#09-kafka-learning-arrow)"/>
+          <rect x="428" y="370" width="40" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="448" y="385" class="arrow-label">SQL</text>
+        </g>
+        <g data-edge="commit">
+          <path d="M1040,320 V368 Q1040,376 1032,376 H728 Q720,376 720,384 V440" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#09-kafka-learning-arrow)"/>
+          <rect x="840" y="348" width="80" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="880" y="363" class="arrow-label">COMMIT</text>
+        </g>
+        <g data-edge="smtp">
+          <line x1="1120" y1="320" x2="1120" y2="440" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#09-kafka-learning-arrow-link)"/>
+          <rect x="1128" y="370" width="56" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="1156" y="385" class="arrow-label" style="fill:#2e5aa8">SMTP</text>
+        </g>
+        <g data-edge="heartbeat">
+          <path d="M1200,200 H1248 Q1256,200 1256,208 V576 Q1256,584 1248,584 H148 Q140,584 140,576 V552" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#09-kafka-learning-arrow)"/>
+          <rect x="644" y="556" width="108" height="20" rx="2" fill="#f5f5f5"/>
+          <text x="698" y="571" class="arrow-label">HEARTBEAT</text>
+        </g>
+
+        <g data-node="buyer">
+          <rect x="40" y="80" width="200" height="240" rx="6" fill="#f5f5f5"/>
+          <rect x="40" y="80" width="200" height="240" rx="6" fill="#ececec" stroke="#4f5d75"/>
+          <rect x="56" y="96" width="48" height="16" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+          <text x="80" y="107" class="tag" text-anchor="middle">UI</text>
+          <text x="56" y="144" class="name">Bạn mua vé</text>
+          <text x="56" y="168" class="tech">React / Gateway</text>
+          <text x="56" y="220" class="body-label">HTTP gọi quầy</text>
+          <text x="56" y="248" class="body-label">Nhận kết quả</text>
+          <text x="56" y="276" class="body-label">Chưa biết email</text>
+          <text x="56" y="300" class="body-label">đã tới hay chưa</text>
+        </g>
+        <g data-node="tickets">
+          <rect x="320" y="80" width="200" height="240" rx="6" fill="#f5f5f5"/>
+          <rect x="320" y="80" width="200" height="240" rx="6" fill="#f5f5f5" stroke="#2d3142"/>
+          <rect x="336" y="96" width="64" height="16" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+          <text x="368" y="107" class="tag" text-anchor="middle">PRODUCER</text>
+          <text x="336" y="144" class="name">Quầy bán vé</text>
+          <text x="336" y="168" class="tech">Tickets Service</text>
+          <text x="336" y="220" class="body-label">1. Lưu vé vào DB</text>
+          <text x="336" y="248" class="body-label">2. Emit Kafka</text>
+          <text x="336" y="292" class="body-label">Không atomic</text>
+        </g>
+        <g data-node="kafka-log">
+          <rect x="600" y="80" width="240" height="240" rx="6" fill="#f5f5f5"/>
+          <rect x="600" y="80" width="240" height="240" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+          <rect x="616" y="96" width="72" height="16" rx="2" fill="#f5f5f5" stroke="#bf4520" stroke-width="0.8"/>
+          <text x="652" y="107" class="tag" text-anchor="middle">KAFKA LOG</text>
+          <text x="616" y="144" class="name">Tủ sổ thông báo</text>
+          <text x="616" y="168" class="tech">topic: ticket.purchased</text>
+          <text x="616" y="204" class="body-label">Partition 0 (ví dụ)</text>
+          <g data-record="offset-0">
+            <rect x="616" y="220" width="96" height="64" rx="4" fill="#f5f5f5" stroke="#4f5d75"/>
+            <text x="624" y="242" class="tech">offset 0</text>
+            <text x="624" y="268" class="body-label">Mua vé A</text>
+          </g>
+          <g data-record="offset-1">
+            <rect x="728" y="220" width="96" height="64" rx="4" fill="#f5f5f5" stroke="#4f5d75"/>
+            <text x="736" y="242" class="tech">offset 1</text>
+            <text x="736" y="268" class="body-label">Mua vé B</text>
+          </g>
+          <text x="616" y="308" class="body-label">Đọc không xoá dòng</text>
+        </g>
+        <g data-node="notifications">
+          <rect x="960" y="80" width="240" height="240" rx="6" fill="#f5f5f5"/>
+          <rect x="960" y="80" width="240" height="240" rx="6" fill="#f5f5f5" stroke="#2d3142"/>
+          <rect x="976" y="96" width="72" height="16" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+          <text x="1012" y="107" class="tag" text-anchor="middle">CONSUMER</text>
+          <text x="976" y="144" class="name">Nhân viên đọc sổ</text>
+          <text x="976" y="168" class="tech">Notifications</text>
+          <text x="976" y="220" class="body-label">Chủ động fetch</text>
+          <text x="976" y="248" class="body-label">Xử lý thông báo</text>
+          <text x="976" y="276" class="body-label">Xong handler ≠</text>
+          <text x="976" y="300" class="body-label">email đã tới</text>
+        </g>
+        <g data-node="coordinator">
+          <rect x="40" y="440" width="200" height="112" rx="6" fill="#f5f5f5"/>
+          <rect x="40" y="440" width="200" height="112" rx="6" fill="#ececec" stroke="#4f5d75"/>
+          <rect x="56" y="448" width="64" height="16" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+          <text x="88" y="459" class="tag" text-anchor="middle">COORDINATOR</text>
+          <text x="56" y="484" class="name">Người điểm danh</text>
+          <text x="56" y="510" class="body-label">Mất heartbeat?</text>
+          <text x="56" y="536" class="tech">rebalance group</text>
+        </g>
+        <g data-node="postgres">
+          <rect x="320" y="440" width="200" height="112" rx="6" fill="#f5f5f5"/>
+          <rect x="320" y="440" width="200" height="112" rx="6" fill="#ececec" stroke="#4f5d75"/>
+          <rect x="336" y="448" width="48" height="16" rx="2" fill="#f5f5f5" stroke="#4f5d75" stroke-width="0.8"/>
+          <text x="360" y="459" class="tag" text-anchor="middle">DB</text>
+          <text x="336" y="484" class="name">Sổ vé chính</text>
+          <text x="336" y="510" class="tech">PostgreSQL</text>
+          <text x="336" y="536" class="body-label">Không phải Kafka</text>
+        </g>
+        <g data-node="checkpoint">
+          <rect x="600" y="440" width="240" height="112" rx="6" fill="#f5f5f5"/>
+          <rect x="600" y="440" width="240" height="112" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+          <rect x="616" y="448" width="80" height="16" rx="2" fill="#f5f5f5" stroke="#bf4520" stroke-width="0.8"/>
+          <text x="656" y="459" class="tag" text-anchor="middle">CHECKPOINT</text>
+          <text x="616" y="484" class="name">Dấu trang của đội</text>
+          <text x="616" y="510" class="tech">P0 committed = 1</text>
+          <text x="616" y="536" class="body-label">Lần sau đọc từ 1</text>
+        </g>
+        <g data-node="email">
+          <rect x="1000" y="440" width="240" height="112" rx="6" fill="#f5f5f5"/>
+          <rect x="1000" y="440" width="240" height="112" rx="6" fill="#f5f5f5" stroke="#2e5aa8"/>
+          <rect x="1016" y="448" width="64" height="16" rx="2" fill="#f5f5f5" stroke="#2e5aa8" stroke-width="0.8"/>
+          <text x="1048" y="459" class="tag" text-anchor="middle">SIDE EFFECT</text>
+          <text x="1016" y="484" class="name">Gửi email</text>
+          <text x="1016" y="510" class="tech">SMTP / MailHog</text>
+          <text x="1016" y="536" class="body-label">Lỗi có thể bị nuốt</text>
+        </g>
+
+        <line x1="40" y1="648" x2="1240" y2="648" stroke="#bfc0c0" stroke-width="0.8"/>
+        <text x="40" y="676" class="body-label">Xanh: HTTP / SMTP</text>
+        <text x="320" y="676" class="body-label">Nét đứt: event / record</text>
+        <text x="680" y="676" class="body-label">Cam: log khác dấu trang</text>
+        <text x="40" y="704" class="tech">P0 / offsets: teaching example. Coordinator + checkpoint: Kafka roles, not extra Nest services.</text>
+      </svg>
+    </div>
+    <figcaption>Đọc hàng trên từ trái sang phải, rồi nhìn ba nhánh SQL, COMMIT và SMTP. Nhánh heartbeat chạy quanh mép tới coordinator. RECORD là dữ liệu Kafka trả về sau khi consumer chủ động fetch, không phải Kafka gọi HTTP để đẩy email.</figcaption>
+  </figure>
+
+  <section class="reading">
+    <h2>Cách đọc hình trong một phút</h2>
+    <ol>
+      <li><strong>Bạn gọi quầy qua HTTP.</strong> Gateway được gộp vào ô người dùng để hình không quá nhiều ô.</li>
+      <li><strong>Quầy ghi vé vào PostgreSQL, rồi emit thông báo.</strong> Việc lưu vé và gửi Kafka là hai thao tác, không có transaction chung/outbox trong dự án.</li>
+      <li><strong>Kafka giữ thông báo trong log.</strong> Hai dòng mua vé A/B và partition 0 là ví dụ, không khẳng định topic thật có một partition.</li>
+      <li><strong>Notifications đọc thông báo rồi thử gửi email.</strong> Có thể gửi được, bị lỗi, hoặc làm lại sau crash.</li>
+      <li><strong>Commit chỉ ghi dấu trang của group.</strong> Heartbeat chỉ nói “tôi còn sống”. Cả hai đều không tự chứng minh email thành công.</li>
+    </ol>
+    <p class="boundary"><strong>Đừng hiểu mũi tên là một giao dịch chung:</strong> hình không bảo đảm thứ tự email/commit ở từng batch. Nest/KafkaJS có auto-commit mặc định; không có cơ chế phối hợp SMTP với Kafka transaction trong code hiện tại.</p>
+  </section>
+
+  <div class="notes">
+    <article id="words" class="wide">
+      <h2>1. Từ điển nhỏ: tên khó, ý tưởng dễ</h2>
+      <table>
+        <thead><tr><th>Thuật ngữ</th><th>Tưởng tượng như</th><th>Điều cần nhớ</th></tr></thead>
+        <tbody>
+          <tr><td>Producer</td><td>Người viết thông báo</td><td>Tickets viết <code>ticket.purchased</code> sau khi lưu vé.</td></tr>
+          <tr><td>Broker</td><td>Máy trông coi tủ sổ</td><td>Lưu dữ liệu và phục vụ requests; Kafka không phải PostgreSQL của vé.</td></tr>
+          <tr><td>Topic / partition</td><td>Loại sổ / các cuốn sổ nhỏ</td><td>Mỗi partition có thứ tự riêng, không có một offset chung cho toàn topic.</td></tr>
+          <tr><td>Offset</td><td>Số dòng trong một cuốn sổ</td><td>Máy tính thường bắt đầu từ 0. P0/offset 0 khác P1/offset 0.</td></tr>
+          <tr><td>Consumer / handler</td><td>Người đọc / công việc người đó làm</td><td>Consumer chủ động fetch; handler xử lý nội dung, ví dụ gửi email.</td></tr>
+          <tr><td>Group / commit</td><td>Đội đọc / dấu trang của đội</td><td>Mỗi group có checkpoint riêng cho từng topic-partition.</td></tr>
+          <tr><td>Heartbeat / rebalance</td><td>Điểm danh / chia lại sổ</td><td>Sống, được giao việc và hoàn tất nghiệp vụ là ba điều khác nhau.</td></tr>
+          <tr><td>Lag</td><td>Khoảng cách từ dấu trang tới cuối sổ</td><td>Không đồng nghĩa số email chưa gửi; có thể gồm dòng đã xử lý nhưng chưa commit hoặc dữ liệu đã hết retention.</td></tr>
+        </tbody>
+      </table>
+    </article>
+    <article id="offset">
+      <h2>2. Đọc xong có xoá message không?</h2>
+      <p class="answer">Không. Đọc sách không có nghĩa là xé trang sách.</p>
+      <pre>Partition 0:
+offset 0: mua vé A
+offset 1: mua vé B
+
+Đội Notifications xử lý dòng 0
+→ commit 1
+→ nếu restart, bắt đầu từ dòng 1
+→ cả hai dòng vẫn có thể còn trong Kafka</pre>
+      <p><strong>Commit là checkpoint khôi phục, không phải nút xoá.</strong> Seek đổi vị trí đọc hiện tại; commit ghi dấu trang. Hai việc này không giống nhau.</p>
+      <h3>Vậy khi nào dữ liệu bị xoá?</h3>
+      <p><strong>Retention:</strong> người trông tủ dọn các tập sổ cũ theo thời gian hoặc kích thước. Kafka dọn log segments, không xoá từng dòng ngay sau khi đọc hoặc chính xác đúng giây hết hạn. Consumer chưa đọc vẫn có thể mất cơ hội đọc nếu quá chậm.</p>
+      <p><strong>Compaction:</strong> một chế độ khác giữ thông tin mới nhất theo key để dựng lại trạng thái. Không giữ đủ mọi thay đổi trong lịch sử, có thể có khoảng trống offset và tombstone. Không được coi là xoá ngay sau consume.</p>
+      <p><strong>Replay:</strong> chỉ đọc lại được dữ liệu còn được lưu. Reset offset không làm sống lại một segment đã bị xoá.</p>
+    </article>
+    <article id="ordering">
+      <h2>3. Thứ tự trong sổ, không phải toàn thư viện</h2>
+      <p>Leader của partition append record theo offset tăng dần. Consumer đọc theo offset trong partition đó. Giữa hai partitions hoặc hai topics, không có thứ tự chung.</p>
+      <pre>P0: dòng 0 → dòng 1 → dòng 2
+P1: dòng 0 → dòng 1
+
+P0/0 và P1/0 không phải cùng một dòng.
+Việc ở P1 có thể xong trước việc ở P0.</pre>
+      <h3>Key giống “nhãn của một chiếc vé”</h3>
+      <p>Nếu dùng <code>ticketId</code> làm key, cùng một vé thường được đưa vào cùng partition khi partitioner và số partition không đổi. Key không tự chống trùng. Tăng số partition có thể đổi mapping của key.</p>
+      <p><strong>Bẫy của dự án:</strong> producer hiện không đặt message key. <code>ticket.purchased</code> và <code>ticket.cancelled</code> còn là hai topic riêng: thêm cùng key vẫn không tạo ordering xuyên topic.</p>
+      <h3>Nhiều nhân viên có chạy nhanh hơn?</h3>
+      <p>Trong consumer group kiểu classic, mỗi partition được giao cho một consumer tại một thời điểm. Hai partitions với ba consumer có thể khiến một consumer không có partition để làm. Đội khác có dấu trang riêng và đọc độc lập.</p>
+      <p>KafkaJS xử lý tuần tự trong mỗi partition bằng <code>eachMessage</code>; có thể tăng <code>partitionsConsumedConcurrently</code> để song song giữa partitions. Tự chạy việc trong nền mà không await có thể làm side effects mất thứ tự.</p>
+    </article>
+    <article id="retry">
+      <h2>4. Retry: “thử lại” không có nghĩa “an toàn”</h2>
+      <p>Ví dụ dưới đây dùng <strong>một topic lifecycle giả định, cùng partition</strong>, khác với hai business topics thật của dự án.</p>
+      <pre>Log gốc không đổi:
+0: MUA vé A → 1: HUỶ vé A
+
+Retry tại chỗ:
+0 lỗi → chờ/thử lại 0 → 0 xong → 1 xong
+Side effects: MUA → HUỶ
+
+Chuyển sang retry topic:
+0 lỗi → để “thử lại sau”
+1 xong → sau đó mới thử lại 0
+Side effects: HUỶ → MUA</pre>
+      <p class="answer">Kafka không đảo log. Cách ứng dụng hoàn tất việc đã đảo thứ tự.</p>
+      <p>Retry tại chỗ giữ tuần tự nếu không vượt record lỗi, nhưng chặn các record sau trong partition đó. Retry topic cho luồng chính đi tiếp, nhưng cần thiết kế ordering, idempotency và checkpoint an toàn.</p>
+      <p>Publish retry rồi crash trước commit có thể tạo bản trùng. Commit trước publish retry có thể làm mất việc. Kafka transaction có thể phối hợp Kafka writes và offsets trong phạm vi phù hợp, <strong>không bao gồm gửi SMTP</strong>.</p>
+      <p><strong>Retry producer là bẫy khác:</strong> nhiều requests in-flight cùng retry, nếu không có cấu hình bảo vệ phù hợp, có thể làm batch sau đến trước batch trước. Kiểm tra <code>idempotent</code>, <code>maxInFlightRequests</code> và đúng client/version.</p>
+      <p>Dự án chưa có retry topic/DLQ. Lab chỉ mô phỏng. Một thiết kế retry cần phân loại lỗi, backoff + jitter, giới hạn lần/thời gian và cách xử lý DLQ, không phải “thử mãi là xong”.</p>
+    </article>
+    <article id="errors">
+      <h2>5. Hai chuyện khác nhau: email trùng và lỗi bị nuốt</h2>
+      <h3>A. Email trùng sau crash</h3>
+      <pre>Đọc dòng 0
+→ email đã gửi
+→ máy tắt trước commit
+→ restart từ checkpoint cũ
+→ đọc dòng 0 và gửi email lần nữa</pre>
+      <p>Email ngoài Kafka không rollback khi consumer crash. Muốn làm lại mà không gây trùng cần <strong>idempotent side effect/dedup bền vững</strong>. Producer idempotence không tự làm email exactly-once.</p>
+      <h3>B. Email lỗi nhưng handler kết thúc bình thường</h3>
+      <pre>SMTP thất bại
+→ catch lỗi
+→ ghi log ERROR
+→ không throw lại
+→ Promise resolved
+→ transport có thể resolve/commit record</pre>
+      <p><strong>Đây là hành vi trong code hiện tại:</strong> <code>EmailService.sendEmail</code> ghi log nhưng không ném lỗi lại. Controller có await, nhưng hàm được await đã nuốt lỗi. Không phải không có log; kết quả handler không báo lỗi.</p>
+      <p>Throw lỗi cũng không tự tạo một chiến lược retry hay DLQ hoàn chỉnh. Luôn xem transport handling, crash/restart, committed offsets và kết quả nghiệp vụ.</p>
+    </article>
+    <article id="liveness" class="wide">
+      <h2>6. “Em còn ở đây!” khác “Em đang làm xong bài!”</h2>
+      <p>Consumer gửi heartbeat tới group coordinator như một học sinh giơ tay điểm danh. Quá lâu không nhận heartbeat thì coordinator coi thành viên đã mất liên lạc và group có thể rebalance để chia lại partitions.</p>
+      <table>
+        <thead><tr><th>Khái niệm</th><th>Câu hỏi nó kiểm tra</th><th>Điều nó không chứng minh</th></tr></thead>
+        <tbody>
+          <tr><td>Heartbeat</td><td>Consumer còn liên lạc được với coordinator?</td><td>Email đã gửi hay việc đang tiến triển.</td></tr>
+          <tr><td>Session timeout</td><td>Đã quá lâu không nhận heartbeat?</td><td>Một email mất bao lâu.</td></tr>
+          <tr><td>Java <code>max.poll.interval.ms</code></td><td>Đã quá lâu ứng dụng không gọi <code>poll()</code> tiếp?</td><td>Không phải giới hạn riêng cho từng record.</td></tr>
+        </tbody>
+      </table>
+      <h3>Phân biệt đúng client của dự án</h3>
+      <p><strong>KafkaJS 2.2.4:</strong> không có đúng tuỳ chọn <code>max.poll.interval.ms</code> như Java. Handler chậm cần heartbeat phù hợp; CPU/synchronous work chặn event loop thì heartbeat cũng không gửi được. <code>await</code> I/O không tự chặn event loop, nhưng handler chạy lâu vẫn phải chú ý session timeout. Trong Nest có <code>KafkaContext.getHeartbeat()</code>.</p>
+      <p><strong>Java classic dynamic consumer:</strong> background heartbeat có thể vẫn chạy, nhưng ứng dụng không gọi poll quá lâu thì client có thể rời group vì max poll interval. Static membership có khác biệt: sau max poll timeout, partitions có thể đợi session timeout trước khi được gán lại. Các protocol/client khác có semantics riêng.</p>
+      <p><strong>Đồng hồ lab là ví dụ:</strong> heartbeat 3s, session timeout 10s, Java max poll 12s để thử nhanh. Không phải cấu hình thực tế. KafkaJS defaults là <code>heartbeatInterval=3000ms</code>, <code>sessionTimeout=30000ms</code>; repository không override hai giá trị này ở Notifications.</p>
+      <p class="answer">Consumer sống mà không tiến triển vẫn là vấn đề. Theo dõi lag, thời gian handler, logs, retry age và kết quả gửi email; đừng chỉ nhìn “process còn chạy”.</p>
+    </article>
+    <article id="limits">
+      <h2>7. Kafka không phải hộp phép thuật</h2>
+      <ul>
+        <li><strong>Dung lượng có giới hạn:</strong> retention, disk và tốc độ consumer quyết định bạn có đủ thời gian đọc lại hay không.</li>
+        <li><strong>Message lớn:</strong> không có một giới hạn “1 MB cho tất cả Kafka”. Cần khớp producer, broker/topic batch limits, consumer và replica fetch. Một số fetch limits có ngoại lệ để batch đầu tiên lớn vẫn tiến triển.</li>
+        <li><strong>Tốc độ không vô hạn:</strong> disk, network, CPU, số partitions, key bị dồn vào một partition và handler chậm đều ảnh hưởng.</li>
+        <li><strong>Nhiều partitions có giá:</strong> thêm metadata, file handles, replication và rebalance; không có số tối đa/throughput chung cho mọi cluster.</li>
+        <li><strong>Không giữ thứ tự toàn hệ thống:</strong> ordering theo partition không phải thứ tự hoàn tất mọi email.</li>
+        <li><strong>Không tự transaction với DB/email:</strong> cần outbox, idempotent consumer và thiết kế side effects nếu muốn đáng tin cậy hơn.</li>
+      </ul>
+      <h3>Replication và acks=all</h3>
+      <p>Replicas giống những bản sao sổ trên các broker khác. <code>acks=all</code> liên quan đến các replicas đang in-sync và <code>min.insync.replicas</code>, không chờ consumer gửi email. Cluster local có một broker, không có khả năng chịu mất cả broker nhờ replica trên broker khác.</p>
+      <p>File lớn thường nên đặt ở object storage rồi đưa reference vào event. Trước khi tăng bất kỳ giới hạn nào, đo và kiểm tra đúng version/config thay vì đoán.</p>
+    </article>
+    <article id="practice">
+      <h2>8. Bấm thử để tự kiểm chứng</h2>
+      <p>Mở EventFlow tại <code>http://127.0.0.1:5173/</code> → <strong>Kafka Lab · Mô phỏng</strong>. Không cần đăng nhập hoặc Docker để dùng lab.</p>
+      <ol>
+        <li><strong>Bài 1:</strong> đọc P0 → handler thành công → crash trước commit → đọc lại. Tìm chữ <strong>TRÙNG</strong>; broker vẫn còn record.</li>
+        <li><strong>Bài 2:</strong> dọn segment mẫu đã đóng. Record chưa đọc cũng biến mất; offset không đánh số lại.</li>
+        <li><strong>Bài 4:</strong> chuyển offset 0 sang retry → xử lý offset 1 → chạy retry worker. Sổ side effect là <strong>1 rồi 0</strong>.</li>
+        <li><strong>Bài 6:</strong> SMTP lỗi, catch rồi return → commit. Handler resolved và checkpoint tiến lên nhưng không có email thành công.</li>
+        <li><strong>Bài 7:</strong> tắt heartbeat/chặn event loop; so sánh KafkaJS với Java bằng đồng hồ ảo.</li>
+      </ol>
+      <p>Lab không tạo topic/group thật, không gửi email và không sửa Kafka. Mô hình dùng một handler active và commit thủ công; không mô phỏng batch fetch, replication hoặc rebalance timing thật.</p>
+      <h3>Đối chiếu với hệ thống thật</h3>
+      <p>Trong <strong>Ứng dụng vé · API thật</strong>, mua vé rồi mở Kafka UI tại <code>http://localhost:8080/</code> xem <code>ticket.purchased</code> và group <code>notifications-consumer-group-server</code> (Nest thêm <code>-server</code>). Mở MailHog tại <code>http://localhost:8025/</code> kiểm tra email. Phần này cần backend và Compose.</p>
+      <p>HTTP thành công không chứng minh broker delivery. MailHog nhận email local cũng không phải bảo đảm inbox người dùng trong production. Không thử xoá/reset offsets thật chỉ vì lab có nút reset.</p>
+    </article>
+  </div>
+  <footer>
+    <h2>Nguồn và những phần được giản lược</h2>
+    <p>Sơ đồ khái niệm kiểu Architecture, một hình tĩnh 1280×720 với chữ theo preset slide-16x9; giữ default editorial skin đã chọn. P0/offsets là ví dụ. Gộp React/Gateway, chỉ vẽ luồng mua vé, bỏ response/fetch request/restart arrows để tránh rối. Không vẽ Auth, Events, ZooKeeper, retry topic hay DLQ như thành phần của luồng này.</p>
+    <p>Log, checkpoint và coordinator là ba vai trò bên trong Kafka, không phải ba Nest services; checkpoint tiêu chuẩn được lưu trong topic nội bộ <code>__consumer_offsets</code>. Kiến trúc này không phải một sơ đồ placement toàn cluster. Hình minh hoạ commit 1 không khẳng định record 0 đã gửi email thành công.</p>
+    <ul>
+      <li>Code: <a href="../../../apps/tickets-service/src/tickets-service.service.ts">Tickets.purchase</a>, <a href="../../../apps/notifications-service/src/notifications-service.controller.ts">Notifications handlers</a>, <a href="../../../apps/notifications-service/src/email.service.ts">EmailService</a>, <a href="../../../apps/notifications-service/src/main.ts">consumer startup</a>.</li>
+      <li>Tài liệu dự án: <a href="../03-service-communication.md">Communication matrix</a>, <a href="../07-architecture-findings.md">Findings</a>, <a href="../README.md">Architecture index</a>, <a href="../../../README.md">Project README</a>.</li>
+      <li>KafkaJS: <code>https://kafka.js.org/docs/consuming</code>, <code>https://kafka.js.org/docs/producing</code>.</li>
+      <li>Apache Kafka 3.5: <code>https://kafka.apache.org/35/generated/consumer_config.html</code>, <code>https://kafka.apache.org/35/generated/topic_config.html</code>. Project README có các liên kết nguồn có thể bấm.</li>
+    </ul>
+    <p>HTML giữ tất cả giải thích mà không cần JavaScript. Google Fonts là tài nguyên web duy nhất; khi offline dùng font fallback. Trên điện thoại, cuộn ngang riêng khung sơ đồ; phần giải thích tự xuống dòng.</p>
+  </footer>
+</main>
+</body>
+</html>
